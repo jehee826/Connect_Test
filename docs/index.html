@@ -12,7 +12,7 @@ form{margin:18px 0;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(78p
 @media(max-width:690px){.grid{grid-template-columns:1fr}.admin{grid-row:1}.admin .big{margin-top:4px}.admin form{margin-top:10px}}@media(max-width:365px){form:not(.admin form){grid-template-columns:1fr 1fr}form:not(.admin form)>button{grid-column:1/-1}}
 .prize{margin:0 0 18px;padding:12px 16px;border:1px solid #596642;border-radius:12px;background:#232b22;color:var(--lime);font-weight:750}.student-field{grid-column:1/-1}.student-control{display:flex;align-items:center;gap:8px;margin-top:4px}.student-control input{margin:0;min-width:0}.student-control button{display:grid;place-items:center;width:42px;flex:0 0 42px;padding:0}.student-control svg{width:20px;height:20px}
 th.student{width:25%}th.points{width:21%}.student-value{color:var(--muted);font-variant-numeric:tabular-nums}.student-value[aria-live]{display:inline}.student-cell button{margin-left:4px;min-width:34px;padding:4px;font-size:15px;line-height:1}.student-cell:has(button) .student-value{overflow-wrap:anywhere}@media(max-width:540px){th:first-child{width:42px}th:last-child{width:52px}th.student{width:25%}th.points{width:20%}}@media(max-width:390px){.student-cell button{margin-left:0}}
- .rank-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.rank-actions button{min-height:34px;padding:4px 8px}.nick-masked{color:var(--muted)}
+.nick-masked{color:var(--muted)}.nick-cell button{margin-left:4px;padding:4px;min-width:30px;font-size:15px;line-height:1}
 </style>
 </head>
 <body>
@@ -21,7 +21,7 @@ th.student{width:25%}th.points{width:21%}.student-value{color:var(--muted);font-
 <p class="prize">5등까지 선물 드려요!</p>
 <div class="grid">
 <section class="card" aria-labelledby="rank-title">
-<div class="head"><h2 id="rank-title">참가자 순위</h2><div class="rank-actions"><span class="count" id="count">0명</span><button type="button" id="nick-toggle" aria-controls="rows">닉네임 숨기기</button></div></div>
+<div class="head"><h2 id="rank-title">참가자 순위</h2><span class="count" id="count">0명</span></div>
 <form id="entry">
 <label>닉네임<input id="nick" required maxlength="40" autocomplete="off" placeholder="닉네임"></label>
 <label>점수<input id="score" required type="number" step="any" placeholder="0"></label>
@@ -51,7 +51,8 @@ const $=id=>document.getElementById(id);
 const key='rank-dashboard-local-v1';
 const blank=()=>({players:[],admin:null});
 const validScore=n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=Number.MAX_SAFE_INTEGER;
-let data=blank(),editing=null,hideNicknames=false;
+let data=blank(),editing=null;
+const hiddenNicknames=new Set();
 try{
  const raw=JSON.parse(localStorage.getItem(key)||'null');
  if(raw&&Array.isArray(raw.players)){
@@ -78,11 +79,6 @@ function clearEdit(){
  showStudentId(false);
  editing=null;$('entry').reset();$('editing').hidden=true;$('submit').textContent='추가';
 }
-$('nick-toggle').addEventListener('click',()=>{
- hideNicknames=!hideNicknames;
- $('nick-toggle').textContent=hideNicknames?'닉네임 보이기':'닉네임 숨기기';
- render();
-});
 function render(){
  const ordered=data.players.map((p,i)=>({...p,i})).sort((a,b)=>b.score-a.score||a.i-b.i);
  $('rows').replaceChildren();
@@ -92,8 +88,20 @@ function render(){
   if(i>0&&p.score!==ordered[i-1].score)rank=i+1;
   const row=document.createElement('tr');
   if(rank===1)row.className='first';
-  const rowLabel=hideNicknames?'참가자 '+(i+1):p.name;
-  cell(row,rank+'위','rank');cell(row,hideNicknames?'••••':p.name,hideNicknames?'nick-masked':'');
+  const rowLabel='참가자 '+(i+1);
+  cell(row,rank+'위','rank');
+  const nickCell=cell(row,'','nick-cell'),nickValue=document.createElement('span'),nickEye=document.createElement('button');
+  nickEye.type='button';nickEye.textContent='👁';
+  const updateNick=()=>{
+   const hidden=hiddenNicknames.has(p.i),action=hidden?'닉네임 보이기':'닉네임 숨기기';
+   nickValue.textContent=hidden?'••••':p.name;
+   nickValue.className=hidden?'nick-masked':'';
+   nickEye.title=action;nickEye.setAttribute('aria-label',rowLabel+' '+action);
+   nickEye.setAttribute('aria-pressed',String(hidden));
+  };
+  nickEye.onclick=()=>{if(hiddenNicknames.has(p.i))hiddenNicknames.delete(p.i);else hiddenNicknames.add(p.i);updateNick();};
+  updateNick();
+  nickCell.append(nickValue,nickEye);
   const studentCell=cell(row,'','student-cell');
   if(p.studentId){
    const visibleValue=document.createElement('span');
@@ -146,7 +154,7 @@ $('admin-form').addEventListener('submit',e=>{
 });
 $('reset').addEventListener('click',()=>{
  if(!window.confirm('참가자와 관리자 점수를 모두 지울까요? 이 작업은 되돌릴 수 없습니다.'))return;
- data=blank();clearEdit();$('admin-form').reset();save('모든 점수를 초기화했습니다.');$('nick').focus();
+ data=blank();hiddenNicknames.clear();clearEdit();$('admin-form').reset();save('모든 점수를 초기화했습니다.');$('nick').focus();
 });
 if(data.admin!==null)$('admin-score').value=data.admin;
 render();
