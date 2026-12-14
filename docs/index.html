@@ -11,6 +11,7 @@ header{display:flex;align-items:center;justify-content:space-between;flex-wrap:w
 form{margin:18px 0;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(78px,.8fr) auto;gap:8px;align-items:end}.admin form{grid-template-columns:1fr auto;margin-bottom:0}label{display:block;color:var(--muted);font-size:13px}input,button{min-height:42px;padding:8px 12px;border-radius:9px;font:inherit}input{color:var(--text);background:#11121d;border:1px solid var(--line);width:100%;margin-top:4px}button{color:var(--text);background:#242638;border:1px solid var(--line);cursor:pointer;white-space:nowrap;font-size:14px;font-weight:700}button:hover:not(:disabled){filter:brightness(1.16)}button:disabled{opacity:.45;cursor:default}button.primary{color:#171c0f;background:var(--lime);border-color:var(--lime)}button.danger{color:#ffb5b9}:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}.editing{grid-column:1/-1;color:var(--cyan);font-size:13px}.hidden,[hidden]{display:none!important}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:11px 5px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}th{font-size:12px;color:var(--muted)}th:first-child{width:58px}th.points{text-align:right;width:28%}th:last-child{width:68px;text-align:right}td.points{text-align:right;font-variant-numeric:tabular-nums;font-weight:800}td:last-child{text-align:right}td button{min-height:34px;padding:4px 8px}.rank{color:var(--muted);font-variant-numeric:tabular-nums}.first .rank,.first .points{color:var(--lime)}.empty{color:var(--muted);text-align:center;padding:24px 4px}.status{margin-top:15px;min-height:22px;color:var(--muted);font-size:13px}.status.error{color:#ffb5b9}.badge{border:1px solid var(--line);color:var(--cyan);font-size:12px;padding:4px 9px;border-radius:999px}
 @media(max-width:690px){.grid{grid-template-columns:1fr}.admin{grid-row:1}.admin .big{margin-top:4px}.admin form{margin-top:10px}}@media(max-width:365px){form:not(.admin form){grid-template-columns:1fr 1fr}form:not(.admin form)>button{grid-column:1/-1}}
 .prize{margin:0 0 18px;padding:12px 16px;border:1px solid #596642;border-radius:12px;background:#232b22;color:var(--lime);font-weight:750}.student-field{grid-column:1/-1}.student-control{display:flex;align-items:center;gap:8px;margin-top:4px}.student-control input{margin:0;min-width:0}.student-control button{display:grid;place-items:center;width:42px;flex:0 0 42px;padding:0}.student-control svg{width:20px;height:20px}
+th.student{width:25%}th.points{width:21%}.student-value{color:var(--muted);font-variant-numeric:tabular-nums}.student-value[aria-live]{display:inline}.student-cell button{margin-left:4px;min-width:34px;padding:4px;font-size:15px;line-height:1}.student-cell:has(button) .student-value{overflow-wrap:anywhere}@media(max-width:540px){th:first-child{width:42px}th:last-child{width:52px}th.student{width:25%}th.points{width:20%}}@media(max-width:390px){.student-cell button{margin-left:0}}
 </style>
 </head>
 <body>
@@ -32,7 +33,7 @@ form{margin:18px 0;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(78p
 </div></div>
 <p id="editing" class="editing" hidden>참가자 수정 중 <button type="button" id="cancel">취소</button></p>
 </form>
-<table><thead><tr><th scope="col">순위</th><th scope="col">닉네임</th><th scope="col" class="points">점수</th><th scope="col">관리</th></tr></thead><tbody id="rows"></tbody></table>
+<table><thead><tr><th scope="col">순위</th><th scope="col">닉네임</th><th scope="col" class="student">학번</th><th scope="col" class="points">점수</th><th scope="col">관리</th></tr></thead><tbody id="rows"></tbody></table>
 <p id="empty" class="empty">등록된 참가자가 없습니다.</p>
 </section>
 <aside class="card admin" aria-labelledby="admin-title">
@@ -85,7 +86,29 @@ function render(){
   if(i>0&&p.score!==ordered[i-1].score)rank=i+1;
   const row=document.createElement('tr');
   if(rank===1)row.className='first';
-  cell(row,rank+'위','rank');cell(row,p.name);cell(row,format.format(p.score),'points');
+  cell(row,rank+'위','rank');cell(row,p.name);
+  const studentCell=cell(row,'','student-cell');
+  if(p.studentId){
+   const visibleValue=document.createElement('span');
+   visibleValue.className='student-value';
+   visibleValue.setAttribute('aria-live','polite');
+   const eye=document.createElement('button');
+   eye.type='button';eye.textContent='👁';
+   let revealed=false;
+   const updateVisibility=()=>{
+    visibleValue.textContent=revealed?p.studentId:'••••';
+    const action=revealed?'학번 숨기기':'학번 보기';
+    eye.setAttribute('aria-label',p.name+' '+action);
+    eye.setAttribute('aria-pressed',String(revealed));eye.title=action;
+   };
+   eye.onclick=()=>{revealed=!revealed;updateVisibility();};
+   updateVisibility();
+   studentCell.append(visibleValue,eye);
+  }else{
+   studentCell.textContent='—';
+   studentCell.className='student-cell student-value';
+  }
+  cell(row,format.format(p.score),'points');
   const btn=document.createElement('button');
   btn.type='button';btn.textContent='수정';btn.setAttribute('aria-label',p.name+' 점수 수정');
   btn.onclick=()=>{editing=p.i;$('nick').value=p.name;$('score').value=p.score;$('student-id').value=p.studentId||'';showStudentId(false);$('submit').textContent='저장';$('editing').hidden=false;$('score').focus();$('score').select();};
